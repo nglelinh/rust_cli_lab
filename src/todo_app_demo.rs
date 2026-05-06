@@ -1,4 +1,20 @@
 use gpui::*;
+use crate::input_component::TextInput;
+use crate::input_component::Backspace;
+use crate::input_component::Delete;
+
+use crate::input_component::Left;
+use crate::input_component::SelectLeft;
+use crate::input_component::Paste;
+use crate::input_component::Copy;
+use crate::input_component::Cut;
+use crate::input_component::Home;
+use crate::input_component::End;
+use crate::input_component::ShowCharacterPalette;
+use crate::input_component::Right;
+use crate::input_component::SelectRight;
+use crate::input_component::SelectAll;
+
 
 #[derive(Clone)]
 struct TodoItem {
@@ -9,72 +25,60 @@ struct TodoItem {
 
 struct TodoApp {
     items: Vec<TodoItem>,
+    input: Entity<TextInput>,
     next_id: u64,
     focused_id: Option<u64>,
-    draft_index: usize,
 }
 
-const DRAFTS: [&str; 5] = [
-    "Refactor UI layout",
-    "Write gpui demo notes",
-    "Ship new build",
-    "Review PR feedback",
-    "Plan next sprint",
-];
-
 impl TodoApp {
-    fn new() -> Self {
+    fn new_with_input(input: Entity<TextInput>) -> Self {
         Self {
             items: vec![
                 TodoItem {
                     id: 1,
-                    text: DRAFTS[0].to_string(),
+                    text: "Refactor UI layout".to_string(),
                     done: false,
                 },
                 TodoItem {
                     id: 2,
-                    text: DRAFTS[1].to_string(),
+                    text: "Write gpui demo notes".to_string(),
                     done: true,
                 },
                 TodoItem {
                     id: 3,
-                    text: DRAFTS[2].to_string(),
+                    text: "Ship new build".to_string(),
                     done: false,
                 },
             ],
+            input,
             next_id: 4,
             focused_id: None,
-            draft_index: 0,
         }
     }
 
-    fn on_add(&mut self, _: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    fn add_item(&mut self, cx: &mut Context<Self>) {
+        let trimmed = self
+            .input
+            .update(cx, |input, _cx| input.text())
+            .trim()
+            .to_string();
+        if trimmed.is_empty() {
+            return;
+        }
+
         self.items.push(TodoItem {
             id: self.next_id,
-            text: self.current_draft().to_string(),
+            text: trimmed,
             done: false,
         });
         self.focused_id = Some(self.next_id);
         self.next_id += 1;
+        self.input.update(cx, |input, _cx| input.reset());
         cx.notify();
     }
 
-    fn on_prev_draft(&mut self, _: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        if self.draft_index == 0 {
-            self.draft_index = DRAFTS.len().saturating_sub(1);
-        } else {
-            self.draft_index -= 1;
-        }
-        cx.notify();
-    }
-
-    fn on_next_draft(&mut self, _: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        self.draft_index = (self.draft_index + 1) % DRAFTS.len();
-        cx.notify();
-    }
-
-    fn current_draft(&self) -> &'static str {
-        DRAFTS[self.draft_index]
+    fn on_add(&mut self, _: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        self.add_item(cx);
     }
 
     fn on_focus_item(&mut self, id: u64, cx: &mut Context<Self>) {
@@ -112,37 +116,9 @@ impl Render for TodoApp {
             .child(
                 div()
                     .flex()
-                    .flex_col()
                     .gap_2()
-                    .child(div().text_lg().child("Quick draft"))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .child(
-                                div()
-                                    .text_xl()
-                                    .child("-")
-                                    .on_mouse_up(MouseButton::Left, cx.listener(Self::on_prev_draft)),
-                            )
-                            .child(
-                                div()
-                                    .flex_grow()
-                                    .bg(rgb(0x1f1f1f))
-                                    .border_1()
-                                    .border_color(rgb(0x2e2e2e))
-                                    .px_3()
-                                    .py_2()
-                                    .child(self.current_draft()),
-                            )
-                            .child(
-                                div()
-                                    .text_xl()
-                                    .child("+")
-                                    .on_mouse_up(MouseButton::Left, cx.listener(Self::on_next_draft)),
-                            ),
-                    )
+                    .items_center()
+                    .child(div().flex_grow().child(self.input.clone()))
                     .child(
                         div()
                             .px_3()
@@ -214,13 +190,39 @@ impl Render for TodoApp {
 pub fn run_todo_app_demo() {
     Application::new().run(|cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(520.), px(520.0)), cx);
+        cx.bind_keys([
+            KeyBinding::new("backspace", Backspace, None),
+            KeyBinding::new("delete", Delete, None),
+            KeyBinding::new("left", Left, None),
+            KeyBinding::new("right", Right, None),
+            KeyBinding::new("shift-left", SelectLeft, None),
+            KeyBinding::new("shift-right", SelectRight, None),
+            KeyBinding::new("cmd-a", SelectAll, None),
+            KeyBinding::new("cmd-v", Paste, None),
+            KeyBinding::new("cmd-c", Copy, None),
+            KeyBinding::new("cmd-x", Cut, None),
+            KeyBinding::new("home", Home, None),
+            KeyBinding::new("end", End, None),
+            KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, None),
+        ]);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()
             },
-            |_window, cx| cx.new(|_| TodoApp::new()),
+            |_window, cx| {
+                let input = cx.new(|cx| TextInput::new(cx.focus_handle(), "Add a task..."));
+                cx.new(|_| TodoApp::new_with_input(input))
+            },
         )
+        .map(|window| {
+            window
+                .update(cx, |view, window, cx| {
+                    window.focus(&view.input.read(cx).focus_handle(cx));
+                    cx.activate(true);
+                })
+                .ok();
+        })
         .unwrap();
     });
 }

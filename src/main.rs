@@ -5,7 +5,7 @@
 // mod hotkey_launcher_demo;
 mod color_picker_demo;
 mod input_component;
-// mod countdown_alarm_demo;
+mod countdown_alarm_demo;
 // mod notes_list_demo;
 // mod image_viewer_demo;
 // mod log_viewer_demo;
@@ -20,7 +20,7 @@ mod input_component;
 // mod multiplayer_cursor_demo; // Import the multiplayer cursor demo module
 // mod activity_feed_demo; // Import the activity feed demo module
 // mod markdown_previewer_demo; // Import the markdown previewer demo module
-// mod todo_app_demo; // Import the todo app demo module
+mod todo_app_demo; // Import the todo app demo module
 // mod command_palette_demo; // Import the command palette demo module
 // mod file_explorer_demo; // Import the file explorer demo module
 mod gpui_demo; // Import the GPUI demo module
@@ -188,8 +188,8 @@ fn main() {
         // "5" => text_input_demo::run_text_input_example(),
         "6" => color_picker_demo::run_color_picker_demo(),
         "7" => input_component::run_input_component_demo(),
-        // "8" => todo_app_demo::run_todo_app_demo(),
-        // "9" => countdown_alarm_demo::run_countdown_alarm_demo(),
+        "8" => todo_app_demo::run_todo_app_demo(),
+        "9" => countdown_alarm_demo::run_countdown_alarm_demo(),
         // "10" => clipboard_history_demo::run_clipboard_history_demo(),
         // "11" => log_viewer_demo::run_log_viewer_demo(),
         // "12" => file_explorer_demo::run_file_explorer_demo(),
